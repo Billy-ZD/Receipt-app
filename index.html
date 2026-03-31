@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="智能记账">
+<meta name="theme-color" content="#07070d">
+<link rel="manifest" href="/manifest.json">
+<title>智能记账</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#07070d;--card:#111119;--accent:#7c6aff;--accent-g:rgba(124,106,255,.25);
+  --green:#00e4b8;--orange:#ff9052;--red:#ff5263;--blue:#4ea4f6;--yellow:#ffd36e;
+  --text:#eceaf5;--t2:#9e99b5;--t3:#5f5b74;--border:#242436;--inp:#191926;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+}
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans','Noto Sans SC',-apple-system,sans-serif;
+  min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{padding-top:var(--sat)}
+#app{max-width:480px;margin:0 auto;padding-bottom:calc(76px + var(--sab));position:relative;min-height:100vh;min-height:100dvh}
+
+/* Header */
+.hdr{padding:14px 20px 10px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#0e0e18,transparent);position:sticky;top:0;z-index:50;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.hdr-row{display:flex;align-items:center;gap:10px}
+.hdr-between{justify-content:space-between}
+.back{background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;padding:4px 2px;line-height:1}
+.logo{font-size:20px;font-weight:700;letter-spacing:-.6px;background:linear-gradient(135deg,var(--accent),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sm{font-size:17px}
+.sub{font-size:10px;color:var(--t3);letter-spacing:.5px;text-transform:uppercase;margin-top:1px}
+.free-tag{display:inline-block;background:rgba(0,228,184,.12);color:var(--green);font-size:9px;font-weight:700;padding:2px 7px;border-radius:8px;margin-left:6px;vertical-align:middle}
+
+/* Cards */
+.cd{background:var(--card);border-radius:14px;padding:16px;margin:8px 16px;border:1px solid var(--border);transition:transform .12s}
+.cd:active{transform:scale(.985)}
+.cd-row{display:flex;justify-content:space-between;align-items:center}
+
+/* Summary */
+.sum-row{display:flex;gap:8px;padding:10px 16px}
+.sum-cd{flex:1;background:var(--card);border-radius:14px;padding:14px;text-align:center;border:1px solid var(--border);position:relative;overflow:hidden}
+.sum-cd::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.sum-cd.personal::before{background:linear-gradient(90deg,var(--green),transparent)}
+.sum-cd.business::before{background:linear-gradient(90deg,var(--orange),transparent)}
+.sum-lb{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+.sum-val{font-size:21px;font-weight:700}
+.sum-ct{font-size:10px;color:var(--t3);margin-top:2px}
+
+/* Buttons */
+.btn{border:none;border-radius:11px;padding:13px 22px;font-size:14px;font-weight:600;cursor:pointer;width:100%;transition:all .15s;font-family:inherit}
+.btn-a{background:var(--accent);color:#fff;box-shadow:0 3px 16px var(--accent-g)}
+.btn-g{background:var(--green);color:#000;box-shadow:0 3px 16px rgba(0,228,184,.2)}
+.btn-r{background:var(--red);color:#fff}
+.btn-o{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.btn-s{padding:10px 15px;font-size:12px;border-radius:9px}
+.btn:disabled{opacity:.35;pointer-events:none}
+.btn-w{padding:4px 16px}
+
+/* Inputs */
+.inp,.ta{background:var(--inp);border:1px solid var(--border);border-radius:9px;padding:11px 13px;color:var(--text);font-size:14px;width:100%;outline:none;font-family:inherit;transition:border-color .15s}
+.inp:focus,.ta:focus{border-color:var(--accent)}
+.ta{min-height:100px;resize:vertical;line-height:1.6}
+.lb{font-size:11px;color:var(--t3);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+
+/* Upload */
+.up-zone{text-align:center;padding:36px 20px;cursor:pointer;border:2px dashed var(--border);border-radius:14px;background:var(--card);transition:border-color .2s}
+.up-zone:active{border-color:var(--accent)}
+.img-pre{position:relative}
+.img-pre img{width:100%;border-radius:11px;max-height:280px;object-fit:contain;background:var(--inp)}
+.img-rm{position:absolute;top:6px;right:6px;background:var(--red);color:#fff;border:none;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center}
+
+/* Badges */
+.badge{display:inline-block;padding:2px 9px;border-radius:16px;font-size:10px;font-weight:600}
+.badge-p{background:rgba(0,228,184,.12);color:var(--green)}
+.badge-b{background:rgba(255,144,82,.12);color:var(--orange)}
+.badge-sync{background:rgba(78,164,246,.12);color:var(--blue)}
+.badge-nosync{background:rgba(255,82,99,.12);color:var(--red)}
+
+/* Entry list */
+.e-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e-meta{font-size:11px;color:var(--t3);margin-top:2px}
+.e-amt{font-size:16px;font-weight:700}
+
+/* Detail */
+.dt-hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.dt-name{font-size:19px;font-weight:700}
+.dt-date{font-size:12px;color:var(--t2);margin-top:3px}
+.dt-tbl{background:var(--inp);border-radius:11px;padding:12px;margin-bottom:12px}
+.dt-r{display:flex;justify-content:space-between;padding:3px 0;font-size:12px}
+.dt-r .dl{color:var(--t3)}
+.dt-total{border-top:1px solid var(--border);padding-top:6px;margin-top:4px}
+.dt-total span:first-child{font-weight:700;font-size:14px}
+.dt-total span:last-child{font-weight:700;font-size:17px}
+
+/* Form */
+.fg{display:flex;flex-direction:column;gap:10px}
+.fr{display:flex;gap:8px}
+.fr>div{flex:1}
+
+/* Sections */
+.sec-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}
+.sec-t{font-size:14px;font-weight:600}
+.sec-link{background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;font-weight:600;font-family:inherit}
+.flt-row{padding:10px 16px 0;display:flex;gap:6px;align-items:center}
+.flt-total{margin-left:auto;font-size:13px;font-weight:700}
+
+/* Tabs */
+.tabs{display:flex;gap:6px}
+.tab{padding:7px 16px;border-radius:18px;font-size:12px;font-weight:600;border:none;cursor:pointer;background:transparent;color:var(--t2);transition:all .15s;font-family:inherit}
+.tab.on{background:var(--accent);color:#fff}
+
+/* Settings */
+.set-sec{padding:14px 16px}
+.set-box{padding:12px;background:var(--inp);border-radius:10px;font-size:11px;color:var(--t2);line-height:1.8;margin-top:12px}
+.set-box strong{color:var(--text)}
+.api-row{display:flex;gap:6px}
+.api-row .inp{flex:1;font-size:12px}
+.api-st{font-size:11px;margin-top:5px}
+.api-st.ok{color:var(--green)}
+.api-st.no{color:var(--orange)}
+
+/* Empty */
+.empty{text-align:center;padding:36px 20px}
+
+/* OCR */
+.ocr-bar-bg{background:var(--inp);border-radius:6px;height:8px;overflow:hidden;margin-top:10px}
+.ocr-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:6px;transition:width .3s}
+.ocr-status{font-size:11px;color:var(--t2);margin-top:5px;text-align:center}
+.ocr-raw{background:var(--inp);border:1px solid var(--border);border-radius:9px;padding:10px;
+  font-size:10px;color:var(--t2);max-height:120px;overflow-y:auto;white-space:pre-wrap;line-height:1.5;margin-top:6px;font-family:monospace}
+
+/* ===== STEP WIZARD ===== */
+.step-bar{display:flex;align-items:center;padding:14px 20px 8px;gap:4px}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:all .2s;flex-shrink:0}
+.step-dot.done{background:var(--green)}
+.step-dot.active{background:var(--accent);box-shadow:0 0 8px var(--accent-g);width:10px;height:10px}
+.step-line{flex:1;height:2px;background:var(--border);transition:background .2s}
+.step-line.done{background:var(--green)}
+.step-label{font-size:11px;color:var(--t3);text-align:center;padding:0 16px 8px}
+
+/* Folder Buttons */
+.folder-grid{display:flex;gap:12px;padding:0 16px}
+.folder-btn{flex:1;padding:28px 12px;border-radius:16px;border:2px solid var(--border);background:var(--card);
+  cursor:pointer;text-align:center;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:8px}
+.folder-btn:active{transform:scale(.96)}
+.folder-btn .f-icon{font-size:36px}
+.folder-btn .f-label{font-size:16px;font-weight:700;color:var(--text)}
+.folder-btn .f-sub{font-size:11px;color:var(--t3)}
+.folder-btn.personal{border-color:rgba(0,228,184,.25)}
+.folder-btn.personal:active,.folder-btn.personal:hover{background:rgba(0,228,184,.06);border-color:var(--green)}
+.folder-btn.business{border-color:rgba(255,144,82,.25)}
+.folder-btn.business:active,.folder-btn.business:hover{background:rgba(255,144,82,.06);border-color:var(--orange)}
+
+/* Category Buttons */
+.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px}
+.cat-btn{padding:16px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--card);
+  cursor:pointer;text-align:center;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:5px}
+.cat-btn:active{transform:scale(.96)}
+.cat-btn .c-icon{font-size:22px}
+.cat-btn .c-label{font-size:12px;font-weight:600;color:var(--text);line-height:1.3}
+.cat-btn .c-en{font-size:10px;color:var(--t3)}
+.cat-btn.selected{border-color:var(--accent);background:rgba(124,106,255,.08)}
+.cat-btn:active{border-color:var(--accent)}
+
+/* Sync bar */
+.sync-bar{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px;font-size:11px;font-weight:500}
+.sync-bar.synced{background:rgba(0,228,184,.08);color:var(--green)}
+.sync-bar.unsynced{background:rgba(255,144,82,.08);color:var(--orange)}
+
+/* Nav */
+.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+  background:rgba(10,10,16,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);display:flex;justify-content:space-around;
+  padding:7px 0 calc(6px + var(--sab));z-index:100}
+.nb{background:none;border:none;color:var(--t3);font-size:9px;font-weight:600;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit;padding:4px 12px}
+.nb.on{color:var(--accent)}
+.nb svg{width:20px;height:20px}
+.nb-add{background:var(--accent);border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#fff;margin-top:-14px;box-shadow:0 3px 16px var(--accent-g)}
+
+/* Toast */
+.toast{position:fixed;top:calc(16px + var(--sat));left:50%;transform:translateX(-50%);
+  padding:9px 24px;border-radius:18px;font-size:13px;font-weight:600;z-index:999;animation:ti .25s ease;white-space:nowrap}
+.toast-ok{background:var(--green);color:#000}
+.toast-err{background:var(--red);color:#fff}
+.toast-info{background:var(--blue);color:#fff}
+@keyframes ti{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.fi{animation:fin .2s ease}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ============================================================
+// CATEGORIES — custom for B4
+// ============================================================
+const PERSONAL_CATS = [
+  {id:"personal-dining",    icon:"🍽️", zh:"外食",     en:"Dining Out"},
+  {id:"personal-grocery",   icon:"🛒", zh:"Grocery",  en:"Groceries"},
+  {id:"personal-entertain", icon:"🎬", zh:"娱乐",     en:"Entertainment"},
+  {id:"personal-daily",     icon:"🧴", zh:"日常",     en:"Daily Essentials"},
+  {id:"personal-rent",      icon:"🏠", zh:"租金",     en:"Rent"},
+  {id:"personal-travel",    icon:"✈️", zh:"旅游",     en:"Travel"},
+  {id:"personal-gas",       icon:"⛽", zh:"交通/油费", en:"Gas & Transport"},
+  {id:"personal-health",    icon:"🏥", zh:"医疗",     en:"Health"},
+  {id:"personal-other",     icon:"📌", zh:"其他",     en:"Other"}
+];
+const BUSINESS_CATS = [
+  {id:"business-legal",     icon:"⚖️", zh:"律师费",   en:"Legal"},
+  {id:"business-supplies",  icon:"🔧", zh:"材料/设备", en:"Supplies & Equipment"},
+  {id:"business-software",  icon:"💻", zh:"软件费用",  en:"Software"},
+  {id:"business-facility",  icon:"🏢", zh:"场地费",   en:"Facility"},
+  {id:"business-payroll",   icon:"💰", zh:"工资",     en:"Payroll"},
+  {id:"business-income",    icon:"📈", zh:"收入",     en:"Income"},
+  {id:"business-marketing", icon:"📣", zh:"营销/广告", en:"Marketing"},
+  {id:"business-insurance", icon:"🛡️", zh:"保险",     en:"Insurance"},
+  {id:"business-travel",    icon:"🧳", zh:"差旅",     en:"Business Travel"},
+  {id:"business-other",     icon:"📌", zh:"其他",     en:"Other"}
+];
+
+function catLabel(id){
+  const all=[...PERSONAL_CATS,...BUSINESS_CATS];
+  const c=all.find(x=>x.id===id);
+  return c ? `${c.zh}` : id;
+}
+function catFull(id){
+  const all=[...PERSONAL_CATS,...BUSINESS_CATS];
+  const c=all.find(x=>x.id===id);
+  if(!c)return id;
+  return c.id.startsWith("personal-") ? `个人 › ${c.zh}` : `商用 › ${c.zh}`;
+}
+
+// ============================================================
+// STATE
+// ============================================================
+const LS=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const SS=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+let S={
+  view:"home", entries:LS("re-entries")||[], sheetUrl:LS("re-sheet")||"",
+  // Add flow: step 1=input, 2=review, 3=folder, 4=category, 5=confirm
+  step:1, mode:"photo", imgPrev:null, ocrText:"", ocrProgress:0, ocrStatus:"", processing:false,
+  textInput:"",
+  form:{merchant:"",date:"",total:"",tax:"",note:""},
+  folder:null, // "个人" or "商用"
+  category:null, // category id
+  // Other
+  detail:null, filter:"all", toast:null, toastType:"ok"
+};
+const save=()=>SS("re-entries",S.entries);
+
+function toast(m,t="ok"){S.toast=m;S.toastType=t;R();setTimeout(()=>{S.toast=null;R()},2600)}
+function resetAdd(){
+  S.step=1;S.mode="photo";S.imgPrev=null;S.ocrText="";S.ocrProgress=0;S.ocrStatus="";
+  S.processing=false;S.textInput="";S.form={merchant:"",date:"",total:"",tax:"",note:""};
+  S.folder=null;S.category=null;
+}
+
+// ============================================================
+// OCR
+// ============================================================
+async function runOCR(src){
+  S.processing=true;S.ocrProgress=0;S.ocrStatus="加载 OCR 引擎...";S.ocrText="";R();
+  try{
+    const w=await Tesseract.createWorker("eng+chi_sim",1,{
+      logger:i=>{
+        if(i.status==="recognizing text"){S.ocrProgress=Math.round(i.progress*100);S.ocrStatus=`识别中... ${S.ocrProgress}%`;R()}
+        else if(i.status==="loading language traineddata"){S.ocrStatus="加载语言包...";R()}
+        else if(i.status==="initializing api"){S.ocrStatus="初始化...";R()}
+      }
+    });
+    const r=await w.recognize(src);
+    S.ocrText=r.data.text;
+    await w.terminate();
+    const ex=extractFields(S.ocrText);
+    S.form={merchant:ex.merchant||"",date:ex.date||new Date().toISOString().slice(0,10),total:ex.total||"",tax:ex.tax||"",note:""};
+    S.ocrStatus="识别完成 ✓";S.ocrProgress=100;
+    S.step=2; // advance to review
+  }catch(e){console.error(e);toast("OCR 失败，请重试","err");S.ocrStatus="识别失败";}
+  S.processing=false;R();
+}
+
+function extractFields(text){
+  const r={merchant:"",date:"",total:null,tax:null};if(!text)return r;
+  const lines=text.split("\n").map(l=>l.trim()).filter(Boolean);
+  // Merchant
+  for(const l of lines.slice(0,5)){const c=l.replace(/[^a-zA-Z\u4e00-\u9fff\s'&-]/g,"").trim();if(c.length>=2&&!/^\d+$/.test(c)){r.merchant=c;break}}
+  // Date
+  const dp=[/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/,/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/,
+    /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*\.?\s*(\d{1,2}),?\s*(\d{2,4})/i];
+  const mm={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  for(const l of lines){for(const p of dp){const m=l.match(p);if(m){try{
+    if(p===dp[2]){const mn=mm[m[1].slice(0,3).toLowerCase()];r.date=`${m[3].length===2?"20"+m[3]:m[3]}-${String(mn).padStart(2,"0")}-${m[2].padStart(2,"0")}`}
+    else if(p===dp[1]){r.date=`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`}
+    else{const y=m[3].length===2?"20"+m[3]:m[3];r.date=`${y}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}`}
+  }catch{} break}}if(r.date)break}
+  // Total
+  const ft=lines.join(" ");
+  const tp=[/total[\s:]*\$?([\d,]+\.?\d*)/i,/amount\s*due[\s:]*\$?([\d,]+\.?\d*)/i,/balance[\s:]*\$?([\d,]+\.?\d*)/i,
+    /grand\s*total[\s:]*\$?([\d,]+\.?\d*)/i,/合计[\s:：]*\$?¥?([\d,]+\.?\d*)/i,/总计[\s:：]*\$?¥?([\d,]+\.?\d*)/i];
+  for(const p of tp){const m=ft.match(p);if(m){r.total=parseFloat(m[1].replace(/,/g,""))||null;break}}
+  if(!r.total){const a=[];let m;const ap=/\$\s*([\d,]+\.\d{2})/g;while((m=ap.exec(ft))!==null)a.push(parseFloat(m[1].replace(/,/g,"")));if(a.length)r.total=Math.max(...a)}
+  // Tax
+  const txm=ft.match(/tax[\s:]*\$?([\d,]+\.?\d*)/i);if(txm)r.tax=parseFloat(txm[1].replace(/,/g,""))||null;
+  return r;
+}
+
+function parseTextInput(){
+  const t=S.textInput.trim();if(!t){toast("请输入信息","err");return}
+  const ex=extractFields(t);
+  if(!ex.merchant){const w=t.replace(/[\$\d\.,]/g,"").trim().split(/\s+/).filter(w=>w.length>1);ex.merchant=w.slice(0,3).join(" ")}
+  if(!ex.total){const m=t.match(/\$?\s*([\d,]+\.?\d{0,2})/);if(m)ex.total=parseFloat(m[1].replace(/,/g,""))||null}
+  S.form={merchant:ex.merchant||"",date:ex.date||new Date().toISOString().slice(0,10),total:ex.total||"",tax:ex.tax||"",note:t};
+  S.step=2;R();
+}
+
+// ============================================================
+// SYNC
+// ============================================================
+async function syncToSheet(entry){
+  if(!S.sheetUrl)return false;
+  try{await fetch(S.sheetUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},
+    body:JSON.stringify({type:entry.folder,date:entry.date,merchant:entry.merchant||"",
+      category:catFull(entry.category),items:entry.note||"",tax:entry.tax||0,total:entry.total||0})});
+    return true}catch{return false}
+}
+async function confirmSave(){
+  syncFormFields();
+  const entry={id:Date.now().toString(),merchant:S.form.merchant,date:S.form.date,
+    total:parseFloat(S.form.total)||0,tax:parseFloat(S.form.tax)||0,note:S.form.note,
+    folder:S.folder,category:S.category,createdAt:new Date().toISOString(),synced:false};
+  const ok=await syncToSheet(entry);entry.synced=ok;
+  S.entries.unshift(entry);save();
+  if(ok)toast("已保存 & 同步 ✓");else if(!S.sheetUrl)toast("已保存","info");else toast("已保存，同步失败","err");
+  resetAdd();S.view="home";R();
+}
+async function retrySync(id){const e=S.entries.find(x=>x.id===id);if(!e)return;const ok=await syncToSheet(e);if(ok){e.synced=true;save();toast("同步成功 ✓")}else toast("失败","err");R()}
+async function syncAll(){if(!S.sheetUrl){toast("请先设置 Sheet","err");return}const u=S.entries.filter(e=>!e.synced);if(!u.length){toast("已全部同步","info");return}let ok=0;for(const e of u){if(await syncToSheet(e)){e.synced=true;ok++}}save();toast(`同步 ${ok}/${u.length} 条`);R()}
+function deleteEntry(id){if(!confirm("确定删除？"))return;S.entries=S.entries.filter(e=>e.id!==id);save();toast("已删除");S.detail=null;S.view="history";R()}
+function exportCSV(){
+  const f=S.filter==="all"?S.entries:S.entries.filter(e=>e.folder===S.filter);
+  if(!f.length){toast("没有数据","err");return}
+  const h="日期,商家,类型,分类,备注,税费,总计,已同步";
+  const rows=f.map(e=>`${e.date},${(e.merchant||"").replace(/,/g," ")},${e.folder},${catFull(e.category)},${(e.note||"").replace(/[,\n]/g," ")},${e.tax||0},${e.total},${e.synced?"是":"否"}`);
+  const blob=new Blob(["\uFEFF"+h+"\n"+rows.join("\n")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`receipts_${new Date().toISOString().slice(0,10)}.csv`;a.click();toast("CSV 已导出");
+}
+function handleImg(){
+  const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.capture="environment";
+  inp.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+    r.onload=ev=>{S.imgPrev=ev.target.result;R();runOCR(ev.target.result)};r.readAsDataURL(f)};inp.click();
+}
+function syncFormFields(){
+  const ids=["f-merchant","f-date","f-total","f-tax","f-note"];
+  const keys=["merchant","date","total","tax","note"];
+  ids.forEach((id,i)=>{const el=document.getElementById(id);if(el)S.form[keys[i]]=el.value});
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function R(){
+  let h="";
+  if(S.toast)h+=`<div class="toast toast-${S.toastType}">${S.toast}</div>`;
+  switch(S.view){
+    case"home":h+=rHome();break;case"add":h+=rAdd();break;
+    case"history":h+=rHist();break;case"detail":h+=rDetail();break;case"settings":h+=rSet();break;
+  }
+  h+=rNav();
+  document.getElementById("app").innerHTML=h;
+  bind();
+}
+
+// ========== HOME ==========
+function rHome(){
+  const pt=S.entries.filter(e=>e.folder==="个人").reduce((s,e)=>s+(e.total||0),0);
+  const bt=S.entries.filter(e=>e.folder==="商用").reduce((s,e)=>s+(e.total||0),0);
+  const pc=S.entries.filter(e=>e.folder==="个人").length;
+  const bc=S.entries.filter(e=>e.folder==="商用").length;
+  const unsync=S.entries.filter(e=>!e.synced).length;
+  let h=`<div class="hdr"><div class="hdr-row hdr-between">
+    <div><div class="logo">智能记账 <span class="free-tag">FREE</span></div><div class="sub">OCR Receipt Tracker · B4</div></div>
+    <button class="back" onclick="S.view='settings';R()" style="font-size:18px">⚙️</button>
+  </div></div>`;
+  if(S.sheetUrl){
+    if(unsync>0)h+=`<div class="sync-bar unsynced">⚠ ${unsync} 条未同步 · <button style="background:none;border:none;color:var(--orange);font-weight:600;font-size:11px;cursor:pointer;text-decoration:underline;font-family:inherit" onclick="syncAll()">同步</button></div>`;
+    else if(S.entries.length)h+=`<div class="sync-bar synced">✓ 已全部同步到 Google Sheet</div>`;
+  }
+  h+=`<div class="sum-row">
+    <div class="sum-cd personal"><div class="sum-lb">个人 Personal</div><div class="sum-val" style="color:var(--green)">$${pt.toFixed(2)}</div><div class="sum-ct">${pc} 笔</div></div>
+    <div class="sum-cd business"><div class="sum-lb">商用 Business</div><div class="sum-val" style="color:var(--orange)">$${bt.toFixed(2)}</div><div class="sum-ct">${bc} 笔</div></div>
+  </div>
+  <div class="btn-w"><button class="btn btn-a" onclick="resetAdd();S.view='add';R()">＋ 记一笔</button></div>
+  <div class="sec-h"><span class="sec-t">最近记录</span>${S.entries.length?`<button class="sec-link" onclick="S.view='history';R()">全部 →</button>`:""}</div>`;
+  if(!S.entries.length)h+=`<div class="cd empty"><div style="font-size:36px;margin-bottom:8px">🧾</div><div style="color:var(--t2);font-size:13px">还没有记录</div><div style="color:var(--t3);font-size:11px;margin-top:3px">点击「记一笔」开始</div></div>`;
+  else S.entries.slice(0,6).forEach((e,i)=>{
+    const c=e.folder==="个人"?"var(--green)":"var(--orange)";
+    h+=`<div class="cd fi" style="cursor:pointer;animation-delay:${i*.04}s" onclick="S.detail=S.entries.find(x=>x.id==='${e.id}');S.view='detail';R()">
+      <div class="cd-row"><div style="min-width:0;flex:1"><div class="e-name">${e.merchant||"(未命名)"}</div>
+        <div class="e-meta">${e.date} · ${catFull(e.category)} ${!e.synced&&S.sheetUrl?'<span class="badge badge-nosync">未同步</span>':''}</div></div>
+      <div style="text-align:right;flex-shrink:0;margin-left:10px"><div class="e-amt" style="color:${c}">$${(e.total||0).toFixed(2)}</div>
+        <span class="badge ${e.folder==='个人'?'badge-p':'badge-b'}">${e.folder}</span></div></div></div>`;
+  });
+  return h;
+}
+
+// ========== ADD (WIZARD) ==========
+function rAdd(){
+  const steps=["上传","核对","归类","分类","确认"];
+  let h=`<div class="hdr"><div class="hdr-row"><button class="back" onclick="${S.step>1?'goBackStep()':'resetAdd();S.view=\\'home\\';R()'}">←</button>
+    <div class="logo logo-sm">记一笔</div></div></div>`;
+
+  // Step bar
+  h+=`<div class="step-bar">`;
+  for(let i=1;i<=5;i++){
+    const cls=i<S.step?"done":i===S.step?"active":"";
+    h+=`<div class="step-dot ${cls}"></div>`;
+    if(i<5)h+=`<div class="step-line ${i<S.step?'done':''}"></div>`;
+  }
+  h+=`</div><div class="step-label">${steps[S.step-1]}</div>`;
+
+  h+=`<div class="fi">`;
+
+  // ---- STEP 1: Upload / Input ----
+  if(S.step===1){
+    h+=`<div style="padding:8px 16px 0"><div class="lb">输入方式</div><div class="tabs">
+      <button class="tab ${S.mode==='photo'?'on':''}" onclick="S.mode='photo';R()">📷 拍照识别</button>
+      <button class="tab ${S.mode==='text'?'on':''}" onclick="S.mode='text';R()">✏️ 手动输入</button>
+    </div></div><div style="padding:10px 16px">`;
+    if(S.mode==="photo"){
+      if(S.imgPrev){
+        h+=`<div class="img-pre"><img src="${S.imgPrev}"><button class="img-rm" onclick="S.imgPrev=null;S.ocrText='';S.processing=false;R()">✕</button></div>`;
+        if(S.processing)h+=`<div class="ocr-bar-bg"><div class="ocr-bar" style="width:${S.ocrProgress}%"></div></div><div class="ocr-status">${S.ocrStatus}</div>`;
+        if(S.ocrText&&!S.processing)h+=`<div style="font-size:11px;color:var(--t3);margin-top:8px">OCR 原文：</div><div class="ocr-raw">${S.ocrText.replace(/</g,"&lt;")}</div>`;
+      }else{
+        h+=`<div class="up-zone" onclick="handleImg()"><div style="font-size:36px;margin-bottom:6px">📷</div>
+          <div style="color:var(--t2);font-size:13px">点击拍照或上传小票</div>
+          <div style="color:var(--t3);font-size:10px;margin-top:3px">本地 OCR 识别 · 免费</div></div>`;
+      }
+    }else{
+      h+=`<textarea class="ta" id="txtInp" placeholder="输入交易信息，例如：\nCostco 买菜 $86.43\nShell 加油 $45.20">${S.textInput}</textarea>
+        <button class="btn btn-a" style="margin-top:10px" ${!S.textInput.trim()?'disabled':''} onclick="parseTextInput()">📝 提取信息 →</button>`;
+    }
+    h+=`</div>`;
+  }
+
+  // ---- STEP 2: Review Info ----
+  if(S.step===2){
+    h+=`<div class="cd"><div style="font-size:13px;font-weight:600;margin-bottom:12px;color:var(--accent)">📋 核对信息</div>
+      <div class="fg">
+        <div><label class="lb">商家名称</label><input class="inp" id="f-merchant" value="${S.form.merchant}" placeholder="Walmart, Costco..."></div>
+        <div class="fr"><div><label class="lb">日期</label><input class="inp" type="date" id="f-date" value="${S.form.date}"></div>
+          <div><label class="lb">总计 $</label><input class="inp" type="number" step="0.01" id="f-total" value="${S.form.total}" placeholder="0.00"></div></div>
+        <div class="fr"><div><label class="lb">税费 $</label><input class="inp" type="number" step="0.01" id="f-tax" value="${S.form.tax}" placeholder="0.00"></div>
+          <div></div></div>
+        <div><label class="lb">备注（可选）</label><textarea class="ta" id="f-note" style="min-height:50px" placeholder="补充说明">${S.form.note||""}</textarea></div>
+      </div>
+      <button class="btn btn-a" style="margin-top:14px" onclick="syncFormFields();S.step=3;R()">确认信息 → 选择归类</button>
+    </div>`;
+  }
+
+  // ---- STEP 3: Choose Folder ----
+  if(S.step===3){
+    h+=`<div style="padding:8px 16px 12px;text-align:center"><div style="font-size:15px;font-weight:600;margin-bottom:4px">这笔消费属于</div>
+      <div style="font-size:12px;color:var(--t3)">${S.form.merchant?S.form.merchant+' · ':''}$${parseFloat(S.form.total||0).toFixed(2)}</div></div>
+    <div class="folder-grid">
+      <div class="folder-btn personal" onclick="S.folder='个人';S.step=4;R()">
+        <div class="f-icon">👤</div><div class="f-label">个人</div><div class="f-sub">Personal</div>
+      </div>
+      <div class="folder-btn business" onclick="S.folder='商用';S.step=4;R()">
+        <div class="f-icon">🏢</div><div class="f-label">商用</div><div class="f-sub">Business</div>
+      </div>
+    </div>`;
+  }
+
+  // ---- STEP 4: Choose Category ----
+  if(S.step===4){
+    const cats=S.folder==="个人"?PERSONAL_CATS:BUSINESS_CATS;
+    const color=S.folder==="个人"?"var(--green)":"var(--orange)";
+    h+=`<div style="padding:8px 16px 10px;text-align:center">
+      <div style="font-size:15px;font-weight:600;margin-bottom:4px">${S.folder} <span style="color:${color}">›</span> 选择分类</div>
+      <div style="font-size:12px;color:var(--t3)">${S.form.merchant?S.form.merchant+' · ':''}$${parseFloat(S.form.total||0).toFixed(2)}</div>
+    </div>
+    <div class="cat-grid">`;
+    cats.forEach(c=>{
+      h+=`<div class="cat-btn ${S.category===c.id?'selected':''}" onclick="S.category='${c.id}';S.step=5;R()">
+        <div class="c-icon">${c.icon}</div><div class="c-label">${c.zh}</div><div class="c-en">${c.en}</div></div>`;
+    });
+    h+=`</div>`;
+  }
+
+  // ---- STEP 5: Final Confirm ----
+  if(S.step===5){
+    const catObj=[...PERSONAL_CATS,...BUSINESS_CATS].find(c=>c.id===S.category);
+    const color=S.folder==="个人"?"var(--green)":"var(--orange)";
+    h+=`<div class="cd">
+      <div style="font-size:14px;font-weight:600;margin-bottom:14px;color:var(--green)">✅ 最终确认</div>
+      <div style="background:var(--inp);border-radius:11px;padding:14px;margin-bottom:14px">
+        <div class="dt-r"><span class="dl">商家</span><span style="font-weight:600">${S.form.merchant||"(未填写)"}</span></div>
+        <div class="dt-r"><span class="dl">日期</span><span>${S.form.date}</span></div>
+        <div class="dt-r"><span class="dl">税费</span><span>$${parseFloat(S.form.tax||0).toFixed(2)}</span></div>
+        <div class="dt-r dt-total"><span>总计</span><span style="color:${color};font-size:18px;font-weight:700">$${parseFloat(S.form.total||0).toFixed(2)}</span></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        <div style="flex:1;text-align:center;padding:10px;background:var(--inp);border-radius:10px">
+          <div style="font-size:10px;color:var(--t3);margin-bottom:3px">归类</div>
+          <div style="font-size:14px;font-weight:600;color:${color}">${S.folder}</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:10px;background:var(--inp);border-radius:10px">
+          <div style="font-size:10px;color:var(--t3);margin-bottom:3px">分类</div>
+          <div style="font-size:20px">${catObj?catObj.icon:'📌'}</div>
+          <div style="font-size:12px;font-weight:600">${catObj?catObj.zh:''}</div>
+        </div>
+      </div>
+      ${S.form.note?`<div style="font-size:11px;color:var(--t3);margin-bottom:10px">备注：${S.form.note.replace(/</g,"&lt;").slice(0,80)}${S.form.note.length>80?'...':''}</div>`:''}
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-o" onclick="S.step=4;R()">改分类</button>
+        <button class="btn btn-g" onclick="confirmSave()">✓ 确认保存${S.sheetUrl?' & 同步':''}</button>
+      </div>
+    </div>`;
+  }
+
+  h+=`</div>`;return h;
+}
+
+function goBackStep(){
+  syncFormFields();
+  if(S.step===5)S.step=4;
+  else if(S.step===4){S.step=3;S.category=null}
+  else if(S.step===3){S.step=2;S.folder=null}
+  else if(S.step===2)S.step=1;
+  R();
+}
+
+// ========== HISTORY ==========
+function rHist(){
+  const f=S.filter==="all"?S.entries:S.entries.filter(e=>e.folder===S.filter);
+  const tot=f.reduce((s,e)=>s+(e.total||0),0);
+  let h=`<div class="hdr"><div class="hdr-row hdr-between"><div class="hdr-row">
+    <button class="back" onclick="S.view='home';R()">←</button><div class="logo logo-sm">全部记录</div></div>
+    <button class="btn btn-a btn-s" style="width:auto" onclick="exportCSV()">📥 CSV</button></div></div>
+  <div class="flt-row">
+    <button class="tab ${S.filter==='all'?'on':''}" onclick="S.filter='all';R()">全部</button>
+    <button class="tab ${S.filter==='个人'?'on':''}" onclick="S.filter='个人';R()">个人</button>
+    <button class="tab ${S.filter==='商用'?'on':''}" onclick="S.filter='商用';R()">商用</button>
+    <div class="flt-total">$${tot.toFixed(2)}</div></div>`;
+  if(!f.length)h+=`<div class="cd empty"><div style="color:var(--t2);font-size:13px">暂无记录</div></div>`;
+  else f.forEach((e,i)=>{
+    const c=e.folder==="个人"?"var(--green)":"var(--orange)";
+    h+=`<div class="cd fi" style="cursor:pointer;animation-delay:${i*.025}s" onclick="S.detail=S.entries.find(x=>x.id==='${e.id}');S.view='detail';R()">
+      <div class="cd-row"><div style="min-width:0;flex:1"><div class="e-name">${e.merchant||"(未命名)"} ${!e.synced&&S.sheetUrl?'<span class="badge badge-nosync" style="font-size:9px">未同步</span>':''}</div>
+        <div class="e-meta">${e.date} · ${catFull(e.category)}</div></div>
+      <div style="text-align:right;flex-shrink:0;margin-left:10px"><div class="e-amt" style="color:${c}">$${(e.total||0).toFixed(2)}</div></div></div></div>`;
+  });
+  return h;
+}
+
+// ========== DETAIL ==========
+function rDetail(){
+  const e=S.detail;if(!e)return"";
+  const c=e.folder==="个人"?"var(--green)":"var(--orange)";
+  const catObj=[...PERSONAL_CATS,...BUSINESS_CATS].find(x=>x.id===e.category);
+  let h=`<div class="hdr"><div class="hdr-row"><button class="back" onclick="S.view='history';R()">←</button><div class="logo logo-sm">交易详情</div></div></div>
+  <div class="cd fi"><div class="dt-hd"><div><div class="dt-name">${e.merchant||"(未命名)"}</div><div class="dt-date">${e.date}</div></div>
+    <div style="display:flex;gap:5px"><span class="badge ${e.folder==='个人'?'badge-p':'badge-b'}">${e.folder}</span>
+    <span class="badge ${e.synced?'badge-sync':'badge-nosync'}">${e.synced?'已同步':'未同步'}</span></div></div>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:10px;background:var(--inp);border-radius:10px">
+    <span style="font-size:26px">${catObj?catObj.icon:'📌'}</span>
+    <div><div style="font-size:13px;font-weight:600">${catObj?catObj.zh:e.category}</div><div style="font-size:10px;color:var(--t3)">${catObj?catObj.en:''}</div></div>
+  </div>
+  <div class="dt-tbl">
+    <div class="dt-r"><span class="dl">税费</span><span>$${(e.tax||0).toFixed(2)}</span></div>
+    <div class="dt-r dt-total"><span>总计</span><span style="color:${c}">$${(e.total||0).toFixed(2)}</span></div>
+  </div>`;
+  if(e.note)h+=`<div style="margin-bottom:12px"><div class="lb" style="margin-bottom:4px">备注</div><div style="font-size:12px;color:var(--t2);line-height:1.5">${e.note.replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div></div>`;
+  if(!e.synced&&S.sheetUrl)h+=`<button class="btn btn-a btn-s" style="margin-bottom:8px" onclick="retrySync('${e.id}')">🔄 重新同步</button>`;
+  h+=`<button class="btn btn-r btn-s" onclick="deleteEntry('${e.id}')">🗑 删除</button></div>`;
+  return h;
+}
+
+// ========== SETTINGS ==========
+function rSet(){
+  const hs=!!S.sheetUrl;const unsync=S.entries.filter(e=>!e.synced).length;
+  return `<div class="hdr"><div class="hdr-row"><button class="back" onclick="S.view='home';R()">←</button><div class="logo logo-sm">设置</div></div></div><div class="fi">
+  <div class="cd" style="margin-top:12px;background:rgba(0,228,184,.06);border-color:rgba(0,228,184,.15)">
+    <div style="font-size:13px;font-weight:600;color:var(--green);margin-bottom:4px">✨ 完全免费</div>
+    <div style="font-size:11px;color:var(--t2);line-height:1.6">使用 Tesseract.js 本地 OCR，<strong style="color:var(--text)">无需 API Key，零费用</strong>。照片不离开你的手机。</div>
+  </div>
+  <div class="set-sec">
+    <div class="lb" style="font-size:13px;margin-bottom:10px">Google Sheet 同步（可选）</div>
+    <div class="api-row"><input class="inp" id="sheetInp" type="url" placeholder="https://script.google.com/macros/..." value="${S.sheetUrl}">
+      <button class="btn btn-a btn-s" style="width:auto;white-space:nowrap" id="saveSheet">保存</button></div>
+    <div class="api-st ${hs?'ok':'no'}">${hs?'✓ 已设置':'未设置（数据仅保存在本地）'}</div>
+    ${hs&&unsync?`<button class="btn btn-o btn-s" style="margin-top:8px" onclick="syncAll()">🔄 同步 ${unsync} 条</button>`:''}
+    <div class="set-box">
+      <strong>设置步骤：</strong><br><br>
+      1️⃣ <span style="color:var(--accent)">sheets.google.com</span> → 新建表格<br><br>
+      2️⃣ 菜单 <strong>Extensions → Apps Script</strong><br><br>
+      3️⃣ 删除默认代码，粘贴下方代码<br><br>
+      4️⃣ <strong>Deploy → New deployment</strong><br>
+      &nbsp;&nbsp;→ Web app → Execute as: Me → Access: Anyone<br><br>
+      5️⃣ 复制 URL 粘贴到上方
+    </div>
+    <div style="margin-top:10px">
+      <div class="lb" style="margin-bottom:6px">Apps Script 代码</div>
+      <div id="scriptCode" style="background:var(--inp);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:10px;color:var(--green);font-family:monospace;white-space:pre-wrap;word-break:break-all;max-height:180px;overflow-y:auto;line-height:1.5;cursor:pointer" onclick="copyScript()">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var d = new Date(data.date);
+  var ym = Utilities.formatDate(d, "America/Chicago", "yyyy-MM");
+  var sheetName = data.type + "_" + ym;
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(["日期","商家","分类","备注","税费","总计"]);
+    sheet.getRange("1:1").setFontWeight("bold");
+    sheet.setColumnWidth(1, 100);
+    sheet.setColumnWidth(2, 150);
+    sheet.setColumnWidth(3, 180);
+    sheet.setColumnWidth(4, 250);
+  }
+  sheet.appendRow([
+    data.date, data.merchant, data.category,
+    data.items, data.tax, data.total
+  ]);
+  return ContentService
+    .createTextOutput(JSON.stringify({status:"ok"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</div>
+      <button class="btn btn-o btn-s" style="margin-top:6px" onclick="copyScript()">📋 复制代码</button>
+    </div>
+  </div>
+  <div class="set-sec" style="padding-top:0">
+    <div class="lb" style="font-size:13px;margin-bottom:10px">数据管理</div>
+    <button class="btn btn-o btn-s" style="margin-bottom:8px" onclick="exportCSV()">📥 导出 CSV</button>
+    <button class="btn btn-r btn-s" onclick="if(confirm('确定清除？Sheet 数据不受影响。')){S.entries=[];save();toast('已清除');R();}">🗑 清除本地</button>
+  </div></div>`;
+}
+
+// ========== NAV ==========
+function rNav(){
+  return `<div class="bnav">
+    <button class="nb ${S.view==='home'?'on':''}" onclick="S.view='home';R()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>首页</button>
+    <button class="nb ${S.view==='add'?'on':''}" onclick="resetAdd();S.view='add';R()">
+      <div class="nb-add">+</div>记账</button>
+    <button class="nb ${S.view==='history'?'on':''}" onclick="S.view='history';R()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>记录</button>
+  </div>`;
+}
+
+// ============================================================
+// BIND
+// ============================================================
+function bind(){
+  const ti=document.getElementById("txtInp");if(ti)ti.addEventListener("input",e=>{S.textInput=e.target.value});
+  const ss=document.getElementById("saveSheet");if(ss)ss.addEventListener("click",()=>{
+    S.sheetUrl=document.getElementById("sheetInp").value.trim();SS("re-sheet",S.sheetUrl);toast("已保存");R()});
+}
+function copyScript(){
+  const el=document.getElementById("scriptCode");if(!el)return;
+  navigator.clipboard.writeText(el.innerText).then(()=>toast("已复制")).catch(()=>{
+    const r=document.createRange();r.selectNode(el);window.getSelection().removeAllRanges();window.getSelection().addRange(r);document.execCommand("copy");toast("已复制")});
+}
+
+// INIT
+R();
+</script>
+</body>
+</html>
